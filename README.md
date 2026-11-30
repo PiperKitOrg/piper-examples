@@ -6,6 +6,43 @@ This folder is a tiny local lab for Piper. You get three databases (MySQL, Postg
 
 [Docker Compose](https://docs.docker.com/compose/), and that’s it. This playground ships with a Piper binary under `bin/` for your OS/platform — use that, or put `piper` on your `PATH` if you already have one.
 
+## First-time permissions
+
+Downloads and fresh checkouts often land without execute bits (and macOS may quarantine the binary). Do this once from the playground root before you start.
+
+**Shell scripts** (`seed.sh`, `reset-target.sh`) — macOS / Linux:
+
+```bash
+chmod +x seed.sh reset-target.sh
+```
+
+If you skip that and see `permission denied: ./reset-target.sh`, that’s the fix. On Windows, run them with Git Bash or WSL the same way, or call `sh seed.sh …` / `sh reset-target.sh …`.
+
+**Piper binary**
+
+- **macOS** — if Gatekeeper blocks it (“cannot be opened because it is from an unidentified developer” / quarantine):
+
+  ```bash
+  xattr -d com.apple.quarantine bin/piper
+  chmod +x bin/piper   # only if needed
+  ```
+
+- **Linux** — usually fine; if `Permission denied`:
+
+  ```bash
+  chmod +x bin/piper
+  ```
+
+- **Windows** — use `bin\piper.exe`. If SmartScreen or Defender asks, confirm you want to run it.
+
+Quick sanity check from the playground root:
+
+```bash
+bin/piper --help
+```
+
+(On Windows: `bin\piper.exe --help`.)
+
 ## What’s in this folder
 
 | Path | What it’s for |
