@@ -1,123 +1,69 @@
-# Piper Playground
+# Piper playground
 
-A small local stack for trying Piper on three real datasets.
+A small Docker stack for trying Piper's six cross-dialect directions. Each engine starts with the same shop (4 customers, 5 orders, 8 line items) and an empty `shop_dst` database for the destination.
 
-**Clone the branch for your OS and CPU.** Each platform branch already includes the matching Piper binary in `bin/`. Sample datasets come in as git submodules.
+Download a Piper binary from the site, then either put it on your `PATH` or run it as `./piper` from the run folder.
 
-## Clone your platform
-
-| Platform | Branch | Clone |
-| -------- | ------ | ----- |
-| macOS Apple Silicon | `darwin-arm64` | `git clone --recurse-submodules -b darwin-arm64 https://github.com/PiperKitOrg/piper-examples.git` |
-| macOS Intel | `darwin-amd64` | `git clone --recurse-submodules -b darwin-amd64 https://github.com/PiperKitOrg/piper-examples.git` |
-| Linux x86_64 | `linux-amd64` | `git clone --recurse-submodules -b linux-amd64 https://github.com/PiperKitOrg/piper-examples.git` |
-| Linux ARM64 | `linux-arm64` | `git clone --recurse-submodules -b linux-arm64 https://github.com/PiperKitOrg/piper-examples.git` |
-| Windows x86_64 | `windows-amd64` | `git clone --recurse-submodules -b windows-amd64 https://github.com/PiperKitOrg/piper-examples.git` |
-| Windows ARM64 | `windows-arm64` | `git clone --recurse-submodules -b windows-arm64 https://github.com/PiperKitOrg/piper-examples.git` |
-
-`--recurse-submodules` pulls the Employees, Pagila, and Mongo sample datasets. If you forgot it:
+## Start
 
 ```bash
-git submodule update --init --recursive
+docker compose up -d
 ```
 
-`main` is the playground source without a pre-bundled binary. Prefer a platform branch above unless you are contributing.
+Init scripts run only on the first start. To load the seed again, `docker compose down -v` and start over.
 
-## What's in this repo
+## Directions
 
-```text
-piper-examples/
-├── bin/                 # Platform binary (bin/piper; also bin/piper.exe on Windows branches)
-├── datasets/            # Sample databases (git submodules)
-├── docker-compose.yml   # Starts MySQL, PostgreSQL, and MongoDB locally
-├── playground/          # Scripts to load sample data and reset databases
-└── runs/
-    └── piper            # Shortcut to the Piper binary in bin/
-```
+| Folder | Source | Target |
+| --- | --- | --- |
+| `runs/mysql-to-postgres` | MySQL `shop` | Postgres `shop_dst` |
+| `runs/postgres-to-mysql` | Postgres `shop` | MySQL `shop_dst` |
+| `runs/postgres-to-mongo` | Postgres `shop` | MongoDB `shop_dst` |
+| `runs/mongo-to-postgres` | MongoDB `shop` | Postgres `shop_dst` |
+| `runs/mysql-to-mongo` | MySQL `shop` | MongoDB `shop_dst` |
+| `runs/mongo-to-mysql` | MongoDB `shop` | MySQL `shop_dst` |
 
-## Datasets
-
-| Database      | Dataset             | Loads into |
-| ------------- | ------------------- | ---------- |
-| Employees     | `datasets/mysql`    | MySQL      |
-| Pagila        | `datasets/postgres` | PostgreSQL |
-| Mongo samples | `datasets/mongodb`  | MongoDB    |
-
-With three databases, there are six possible migration directions. Same-dialect pairs (e.g. MySQL → MySQL) are not supported.
-
-## Setup
-
-1. Clone the branch for your platform (table above).
-2. Review `docker-compose.yml` in the repo root. It's short, and you should always know what you're running.
-3. Start the stack:
-   ```bash
-   docker compose up -d
-   ```
-
-## Walkthrough: MySQL → PostgreSQL
-
-You can try any of the six directions. This walkthrough migrates the **Employees** dataset from MySQL to PostgreSQL.
-
-### 1. Make sure Piper can run
-
-- **macOS:** if the binary is blocked, run:
-  ```bash
-  xattr -d com.apple.quarantine bin/piper
-  chmod +x bin/piper   # only if needed
-  ```
-- **Windows:** if a security prompt appears, confirm that you want to run it. Use `bin\piper.exe` if needed.
-- **Linux:** nothing to do, though you may need `chmod +x bin/piper`.
-
-Then, from the repo root, check that it works:
+## Walkthrough
 
 ```bash
-bin/piper --help
-```
-
-### 2. Prepare the run directory
-
-From the repo root:
-
-```bash
-# Clear the target database (only needed if it has leftover data)
-./playground/clear.sh target employees postgres
-
-mkdir -p runs/mysql-to-postgres
 cd runs/mysql-to-postgres
-ln -sfn ../piper ./piper
+piper inspect
+piper plan
+piper execute
 ```
 
-### 3. Configure the connections
+Piper reads `PIPER_SOURCE_URL` and `PIPER_TARGET_URL` from that folder's `.env`.
 
-Create a `.env` file in this directory:
+The shop includes foreign keys, identity keys, a JSON profile, an order status enum, and a generated line total, so plan and doctor have something real to report.
 
-```env
-PIPER_SOURCE_URL=mysql://playground:playground@127.0.0.1:3306/employees?sslmode=disable
-PIPER_TARGET_URL=postgres://postgres:playground@127.0.0.1:5432/employees?sslmode=disable
-```
+## Run another direction
 
-> If you changed ports or credentials in `docker-compose.yml`, update these URLs to match.
-
-Load the variables into your shell (re-run this whenever you edit `.env`):
+`shop_dst` is one database per engine, shared by every direction that writes to that engine. Empty it before reusing it:
 
 ```bash
-set -a
-source .env
-set +a
+./reset-target.sh postgres
+./reset-target.sh mysql
+./reset-target.sh mongo
 ```
 
-> **Starting fresh?** Piper keeps its artifacts in `.piper`. Leftovers are harmless, but you can reset with `rm -rf .piper`.
+On Windows, from the unzipped folder:
 
-### 4. Run the migration
-
-```bash
-./piper inspect
-./piper plan --target postgres
-./piper execute --yes
+```powershell
+docker compose exec -T mysql mysql -uroot -proot -e "DROP DATABASE IF EXISTS shop_dst; CREATE DATABASE shop_dst; GRANT ALL ON shop_dst.* TO 'playground'@'%';"
+docker compose exec -T postgres psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS shop_dst;"
+docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE shop_dst;"
+docker compose exec -T mongo mongosh --quiet --username playground --password playground --authenticationDatabase admin --eval "db.getSiblingDB('shop_dst').dropDatabase()"
 ```
 
-Done! 🎉
+Postgres refuses `DROP DATABASE` while a session is still connected. Stop Piper, then drop it again.
 
-## Learn more
+## Connections
 
-Full documentation: [piperbyadam.vercel.app](https://piperbyadam.vercel.app)
+| Engine | URL |
+| --- | --- |
+| MySQL source | `mysql://playground:playground@127.0.0.1:3306/shop?sslmode=disable` |
+| MySQL target | `mysql://playground:playground@127.0.0.1:3306/shop_dst?sslmode=disable` |
+| Postgres source | `postgres://postgres:playground@127.0.0.1:5432/shop?sslmode=disable` |
+| Postgres target | `postgres://postgres:playground@127.0.0.1:5432/shop_dst?sslmode=disable` |
+| MongoDB source | `mongodb://playground:playground@127.0.0.1:27017/shop?authSource=admin&sslmode=disable` |
+| MongoDB target | `mongodb://playground:playground@127.0.0.1:27017/shop_dst?authSource=admin&sslmode=disable` |

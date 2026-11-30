@@ -1,9 +1,0 @@
-[submodule "datasets/postgres"]
-	path = datasets/postgres
-	url = https://github.com/devrimgunduz/pagila.git
-[submodule "datasets/mysql"]
-	path = datasets/mysql
-	url = https://github.com/datacharmer/test_db.git
-[submodule "datasets/mongodb"]
-	path = datasets/mongodb
-	url = https://github.com/neelabalan/mongodb-sample-dataset.git

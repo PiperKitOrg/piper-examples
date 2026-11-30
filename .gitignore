@@ -1,7 +1,1 @@
-.env
 .piper/
-runs/**
-!runs/.gitkeep
-!runs/piper
-bin/piper
-bin/piper.exe
